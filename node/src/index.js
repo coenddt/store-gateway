@@ -18,6 +18,7 @@
 
 const http = require('node:http');
 
+/** 惰性加载可选皮肤依赖；缺失抛 DEPENDENCY_MISSING 并附安装提示 */
 function requireOptional(moduleName, pipHint) {
   try {
     return require(moduleName);
@@ -42,6 +43,7 @@ function readReload(opts) {
   return { tenant, env };
 }
 
+/** 解析皮肤开关（rest/graphql/grpc/mounts，默认关）；四项全空抛 ERR_NO_SKIN */
 function readSkins(opts) {
   const rest = { enabled: false, ...(opts.rest || {}) };
   const graphql = { enabled: false, ...(opts.graphql || {}) };
