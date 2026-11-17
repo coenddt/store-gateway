@@ -3,6 +3,16 @@
   "version": "0.3.0",
   "description": "Optional combiner for the three common-store API skins (REST / GraphQL / gRPC): config-driven per-skin enable switches, all skins optional peer deps",
   "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "require": "./src/index.js",
+      "default": "./src/index.js"
+    },
+    "./package.json": "./package.json",
+    "./*": "./*"
+  },
   "files": [
     "src"
   ],
