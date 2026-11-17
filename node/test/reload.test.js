@@ -39,6 +39,25 @@ function makeMockStore() {
   return store;
 }
 
+/**
+ * D1/D21 共同前奏：模拟宿主 hydrate 能力（loadDefs → 逐条 register，真实实现见
+ * nodejs-store metadef.restoreDefs）后带 reload 配置 serve；calls 供断言 restoreDefs 调用时序。
+ */
+async function serveWithHydrate(store, tenant) {
+  const calls = [];
+  store.restoreDefs = async (opts) => {
+    calls.push(opts);
+    if (!store.names.includes('Order')) store.names.push('Order');
+    return { total: 1, applied: 1 };
+  };
+  const gw = await serve(store, {
+    http: { port: 0 },
+    rest: { enabled: true, prefix: '/api' },
+    reload: { tenant, env: 'dev' },
+  });
+  return { gw, calls };
+}
+
 test('A5：运行期注册新定义后，reload 一次即可访问新资源路由', async () => {
   const store = makeMockStore();
   const gw = await serve(store, { http: { port: 0 }, rest: { enabled: true, prefix: '/api' } });
@@ -67,19 +86,8 @@ test('A5：运行期注册新定义后，reload 一次即可访问新资源路�
 
 test('D1：reload 前按 ns 调 store.restoreDefs 重建注册表，新资源一次重装配即可访问', async () => {
   const store = makeMockStore();
-  // 模拟宿主能力：从持久化定义重建注册表（真实实现见 nodejs-store metadef.restoreDefs）
-  const calls = [];
-  store.restoreDefs = async (opts) => {
-    calls.push(opts);
-    if (!store.names.includes('Order')) store.names.push('Order');
-    return { total: 1, applied: 1 };
-  };
-
-  const gw = await serve(store, {
-    http: { port: 0 },
-    rest: { enabled: true, prefix: '/api' },
-    reload: { tenant: 't-d1', env: 'dev' },
-  });
+  // 宿主 hydrate 桩 + serve 收编于 serveWithHydrate（calls 闭包引用不变）
+  const { gw, calls } = await serveWithHydrate(store, 't-d1');
   try {
     // reload 前：新资源不可访问（装配期快照）
     assert.equal((await fetch(`${gw.http.url}/api/Order`)).status, 404);
@@ -141,19 +149,8 @@ test('D21：rollback 后 reload 按历史 defn 装配（网关侧闭环）', asy
     }
     return n === 'User' ? DEFN : null;
   };
-  const calls = [];
-  // 宿主 hydrate：loadDefs → 逐条 register（真实实现见 nodejs-store metadef.restoreDefs）
-  store.restoreDefs = async (opts) => {
-    calls.push(opts);
-    if (!store.names.includes('Order')) store.names.push('Order');
-    return { total: 1, applied: 1 };
-  };
-
-  const gw = await serve(store, {
-    http: { port: 0 },
-    rest: { enabled: true, prefix: '/api' },
-    reload: { tenant: 't-d21', env: 'dev' },
-  });
+  // hydrate 桩 + serve 收编于 serveWithHydrate（store.get 覆盖已先行，时序不变）
+  const { gw, calls } = await serveWithHydrate(store, 't-d21');
   try {
     // 回滚前一次 reload：协议面按 v2 装配（含 price）
     let rl = await fetch(`${gw.http.url}/-/reload`, { method: 'POST' });

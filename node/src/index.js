@@ -22,6 +22,7 @@ function requireOptional(moduleName, pipHint) {
   try {
     return require(moduleName);
   } catch {
+    /** @type {Error & { code?: string }} */
     const err = new Error(`启用该皮肤需要安装 ${moduleName}（${pipHint}）`);
     err.code = 'DEPENDENCY_MISSING';
     throw err;
@@ -87,6 +88,9 @@ async function assembleHttp(store, skins) {
       url: gqlPath,
       handler: async (req, reply) => {
         const url = `http://${req.headers.host || 'localhost'}${req.raw.url}`;
+        // IncomingHttpHeaders 值域含 string[]（同名头重复），undici 的 RequestInit 只声明 string；
+        // 运行期 undici 原样接受该对象，此处按开放形状透传
+        /** @type {any} */
         const init = { method: req.method, headers: req.headers };
         if (req.method !== 'GET' && req.method !== 'HEAD') init.body = JSON.stringify(req.body ?? {});
         const res = await yoga(new Request(url, init));
@@ -100,6 +104,7 @@ async function assembleHttp(store, skins) {
   // mounts 接缝（spec/00 规则 7）：rest/graphql 装配后、HTTP 就绪前逐个挂载；非函数 fail-fast
   for (const [i, mount] of skins.mounts.entries()) {
     if (typeof mount !== 'function') {
+      /** @type {Error & { code?: string }} */
       const err = new Error(`ERR_BAD_MOUNT:mounts[${i}] 须为函数 (app, ctx) => void`);
       err.code = 'ERR_BAD_MOUNT';
       throw err;
@@ -120,6 +125,7 @@ async function assembleHttp(store, skins) {
 async function _hydrate(store, reloadCfg) {
   if (!reloadCfg) return;
   if (typeof store.restoreDefs !== 'function') {
+    /** @type {Error & { code?: string }} */
     const err = new Error(
       'ERR_RELOAD_UNSUPPORTED:opts.reload 已配置，但 store 未提供 restoreDefs（无法从持久化定义重建注册表）',
     );
@@ -200,7 +206,9 @@ async function serve(store, opts = {}) {
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(httpCfg.port, httpCfg.host, resolve);
+    // listeningListener 声明为 `() => void`，resolve 形参为 `(value: unknown) => void`；
+    // 运行期 listen 调用回调时恒不传实参（与上一行 meta-store 同法）
+    server.listen(httpCfg.port, httpCfg.host, /** @type {() => void} */ (resolve));
   });
   const addr = server.address();
   const realPort = typeof addr === 'object' && addr ? addr.port : httpCfg.port;

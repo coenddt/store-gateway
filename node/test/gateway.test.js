@@ -32,9 +32,14 @@ function makeMockStore() {
       const cond = params && params.c0;
       return rows.filter((r) => !cond || Object.entries(cond).every(([k, v]) => r[k] === v));
     },
+    // queryOne/update/remove 用 for-of 展开条件匹配（与 c0 过滤语义等价的写法变体）
     async queryOne(gql, params) {
-      const cond = params && params.c0;
-      return rows.find((r) => Object.entries(cond).every(([k, v]) => r[k] === v)) || null;
+      const cond = (params || {}).c0;
+      const hit = rows.find((r) => {
+        for (const [k, v] of Object.entries(cond || {})) if (r[k] !== v) return false;
+        return true;
+      });
+      return hit === undefined ? null : hit;
     },
     async insert(_name, data) {
       const doc = { _id: `u${rows.length + 1}`, ...data };
@@ -42,14 +47,21 @@ function makeMockStore() {
       return doc;
     },
     async update(_name, cond, data) {
-      const row = rows.find((r) => Object.entries(cond).every(([k, v]) => r[k] === v));
+      const row = rows.find((r) => {
+        for (const [k, v] of Object.entries(cond || {})) if (r[k] !== v) return false;
+        return true;
+      });
       Object.assign(row, data);
       return row;
     },
     async remove(_name, cond) {
-      const i = rows.findIndex((r) => Object.entries(cond).every(([k, v]) => r[k] === v));
-      if (i >= 0) rows.splice(i, 1);
-      return i >= 0 ? 1 : 0;
+      const i = rows.findIndex((r) => {
+        for (const [k, v] of Object.entries(cond || {})) if (r[k] !== v) return false;
+        return true;
+      });
+      const removed = i >= 0;
+      if (removed) rows.splice(i, 1);
+      return removed ? 1 : 0;
     },
     // store-api-node >= 0.6 的请求级降级容器契约：返回 { result, status }
     async withDegradedScope(fn) {
