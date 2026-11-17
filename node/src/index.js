@@ -20,9 +20,8 @@ const http = require('node:http');
 
 function requireOptional(moduleName, pipHint) {
   try {
-    // eslint-disable-next-line global-require
     return require(moduleName);
-  } catch (e) {
+  } catch {
     const err = new Error(`启用该皮肤需要安装 ${moduleName}（${pipHint}）`);
     err.code = 'DEPENDENCY_MISSING';
     throw err;
@@ -176,7 +175,6 @@ async function serve(store, opts = {}) {
     state.handler = next.app.routing;
     // 旧 app 关闭不阻塞响应；关闭失败不掩盖 reload 结果（已留痕于 stderr）
     Promise.resolve(old.close()).catch((e) => {
-      // eslint-disable-next-line no-console
       console.error('store-gateway: 旧装配关闭失败', e);
     });
     return next.resources;
