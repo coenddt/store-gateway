@@ -6,11 +6,14 @@ toolchain go1.27.4
 
 require (
 	github.com/coenddt/go-store v0.0.0
+	github.com/coenddt/go-store/metadef v0.0.0
 	github.com/coenddt/store-api-go v0.0.0
 	github.com/coenddt/store-graphql/go v0.0.0
 )
 
 require (
+	github.com/coenddt/go-store/cachestatus v0.0.0 // indirect
+	github.com/coenddt/go-store/degraded v0.0.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect
@@ -26,6 +29,12 @@ require (
 )
 
 replace github.com/coenddt/go-store => ../../go-store
+
+replace github.com/coenddt/go-store/metadef => ../../go-store/metadef
+
+replace github.com/coenddt/go-store/cachestatus => ../../go-store/cachestatus
+
+replace github.com/coenddt/go-store/degraded => ../../go-store/degraded
 
 replace github.com/coenddt/store-api-go => ../../store-api/go
 

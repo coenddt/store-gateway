@@ -41,8 +41,9 @@ type GRPCConfig struct {
 
 // ReloadConfig enables definition restoration before reassembly.
 type ReloadConfig struct {
-	Tenant string `json:"tenant"`
-	Env    string `json:"env"`
+	Tenant   string      `json:"tenant"`
+	Env      string      `json:"env"`
+	Restorer RestoreDefs `json:"-"`
 }
 
 // RestoreDefs is implemented by hosts with persistent definition restore.
@@ -82,21 +83,25 @@ func readSkins(opts Options) error {
 	return nil
 }
 
+// DefaultOptions returns the conventional fixed ports for file/config-file
+// deployments. Programmatic Options may leave ports at 0 to request an
+// ephemeral port from the operating system; Serve preserves that value.
+func DefaultOptions() Options {
+	return Options{
+		HTTP: HTTPConfig{Host: "127.0.0.1", Port: 3000},
+		GRPC: GRPCConfig{Host: "127.0.0.1", Port: 50051},
+	}
+}
+
 func applyDefaults(opts Options) Options {
 	if opts.HTTP.Host == "" {
 		opts.HTTP.Host = "127.0.0.1"
-	}
-	if opts.HTTP.Port == 0 {
-		opts.HTTP.Port = 3000
 	}
 	if opts.GraphQL.Path == "" {
 		opts.GraphQL.Path = "/graphql"
 	}
 	if opts.GRPC.Host == "" {
 		opts.GRPC.Host = "127.0.0.1"
-	}
-	if opts.GRPC.Port == 0 {
-		opts.GRPC.Port = 50051
 	}
 	return opts
 }

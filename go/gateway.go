@@ -69,6 +69,20 @@ func assembleHTTP(st *gostore.Store, opts Options) (http.Handler, int, error) {
 	}
 	if opts.GraphQL.Enabled {
 		gqlOpts := opts.GraphQL.Options
+		if gqlOpts.Schemas == nil {
+			names, err := st.ListSchemas()
+			if err != nil {
+				return nil, 0, err
+			}
+			gqlOpts.Schemas = make([]map[string]any, 0, len(names))
+			for _, name := range names {
+				defn, err := st.SchemaDefinition(name)
+				if err != nil {
+					return nil, 0, fmt.Errorf("读取 schema %s 失败: %w", name, err)
+				}
+				gqlOpts.Schemas = append(gqlOpts.Schemas, defn)
+			}
+		}
 		schema, err := storegraphql.Build(st, gqlOpts)
 		if err != nil {
 			return nil, 0, err
@@ -137,9 +151,12 @@ func (g *Gateway) Reload(ctx context.Context) (int, error) {
 	g.reloadMu.Lock()
 	defer g.reloadMu.Unlock()
 	if g.opts.Reload != nil {
-		restorer, ok := g.storeAsRestorer()
-		if !ok {
-			return 0, fmt.Errorf("ERR_RELOAD_UNSUPPORTED:opts.reload 已配置，但 store 未提供 RestoreDefs")
+		restorer := g.opts.Reload.Restorer
+		if restorer == nil {
+			restorer, _ = g.storeAsRestorer()
+		}
+		if restorer == nil {
+			return 0, fmt.Errorf("ERR_RELOAD_UNSUPPORTED:opts.reload 已配置，但未注入 Restorer 且 store 未提供 RestoreDefs")
 		}
 		if err := restorer.RestoreDefs(g.opts.Reload.Tenant, g.opts.Reload.Env); err != nil {
 			return 0, err
@@ -159,6 +176,9 @@ func (g *Gateway) storeAsRestorer() (RestoreDefs, bool) {
 	restorer, ok := any(g.store).(RestoreDefs)
 	return restorer, ok
 }
+
+// GRPC returns the active optional gRPC handle.
+func (g *Gateway) GRPC() GRPCHandle { return g.grpc }
 
 // Addr returns the actual HTTP listener address.
 func (g *Gateway) Addr() string { return g.listener.Addr().String() }

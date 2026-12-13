@@ -6,10 +6,12 @@ package grpcstore
 import (
 	"context"
 	"fmt"
+	"net"
+	"strconv"
 
 	gostore "github.com/coenddt/go-store"
-	storegrpc "github.com/coenddt/store-grpc-go"
 	storegateway "github.com/coenddt/store-gateway-go"
+	storegrpc "github.com/coenddt/store-grpc-go"
 )
 
 // Factory starts a store-grpc-go server.
@@ -39,9 +41,21 @@ func (f Factory) Start(_ context.Context, st any, host string, port int) (storeg
 	return &Handle{server: server, port: port}, nil
 }
 
-// Port returns the configured port. Port 0 is not used by gateway defaults;
-// tests using an ephemeral port should read the address from the gRPC server.
-func (h *Handle) Port() int { return h.port }
+// Port returns the actual bound port, including when Start requested port 0.
+func (h *Handle) Port() int {
+	if h == nil || h.server == nil {
+		return 0
+	}
+	_, rawPort, err := net.SplitHostPort(h.server.Addr())
+	if err != nil {
+		return h.port
+	}
+	port, err := strconv.Atoi(rawPort)
+	if err != nil {
+		return h.port
+	}
+	return port
+}
 
 // Close implements io.Closer.
 func (h *Handle) Close() error {
